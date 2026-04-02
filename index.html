@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corrector de Inventario Eben-Ezer</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px; line-height: 1.6; background-color: #f4f4f9; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h2 { color: #2c3e50; }
+        input { margin: 20px 0; }
+        button { background: #27ae60; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #219150; }
+        .log { margin-top: 20px; font-size: 0.9em; color: #555; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Sistema de Reordenamiento de Inventario</h2>
+    <p>Sube tu archivo CSV para aplicar las reglas de negocio automáticamente.</p>
+    
+    <input type="file" id="csvFile" accept=".csv">
+    <br>
+    <button onclick="processCSV()">Procesar y Descargar CSV</button>
+
+    <div class="log" id="log"></div>
+</div>
+
+<script>
+function processCSV() {
+    const fileInput = document.getElementById('csvFile');
+    const log = document.getElementById('log');
+
+    if (!fileInput.files[0]) {
+        alert("Por favor, selecciona un archivo primero.");
+        return;
+    }
+
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        const content = e.target.result;
+        const lines = content.split(/\r?\n/);
+        const newRows = [];
+
+        // Encabezados según tu solicitud
+        const headers = [
+            "Clave", "Unidad", "Nombre del producto", "Cantidad", 
+            "Costo", "Precio de venta", "Cantidad mínima", 
+            "Precio de venta adicional", "Información adicional", 
+            "Categoría", "Costo promedio"
+        ];
+        newRows.push(headers.join(","));
+
+        for (let i = 1; i < lines.length; i++) {
+            if (!lines[i].trim()) continue;
+
+            // Dividir por coma (asumiendo formato estándar)
+            let columns = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^跳]*$)/); 
+
+            // Extraer datos del original (ajusta los índices si tu CSV original varía)
+            let nombre = columns[2] ? columns[2].replace(/"/g, '') : "";
+            let unidad = columns[1] ? columns[1].trim() : "PZA";
+            let precioVenta = parseFloat(columns[5]) || 0;
+            
+            // --- APLICAR REGLAS ---
+            
+            // 1. Costo: Precio de venta menos 5%
+            let costo = (precioVenta * 0.95).toFixed(2);
+            
+            // 2. Cantidad fija 100 y mínima 0
+            let cantidad = 100;
+            let min = 0;
+            
+            // 3. Precio Adicional (si es DOC o 1/2 DOC)
+            let precioAdicional = "";
+            if (unidad.toUpperCase().includes("DOC") || unidad.toUpperCase().includes("1/2")) {
+                precioAdicional = precioVenta;
+            }
+
+            // 4. Costo promedio 0
+            let costoPromedio = 0;
+
+            // Construir nueva fila
+            let row = [
+                columns[0] || "",   // Clave
+                unidad,             // Unidad
+                `"${nombre}"`,      // Nombre
+                cantidad,           // Cantidad
+                costo,              // Costo (Venta - 5%)
+                precioVenta,        // Precio Venta
+                min,                // Cant. Mínima
+                precioAdicional,    // Precio Adicional
+                "",                 // Info Adicional
+                columns[9] || "",   // Categoría
+                costoPromedio       // Costo Promedio
+            ];
+
+            newRows.push(row.join(","));
+        }
+
+        downloadCSV(newRows.join("\n"));
+        log.innerHTML = "¡Proceso completado! Se han procesado " + (newRows.length - 1) + " productos.";
+    };
+
+    reader.readAsText(file);
+}
+
+function downloadCSV(csvContent) {
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", "inventario_corregido.csv");
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+
+</body>
+</html>
